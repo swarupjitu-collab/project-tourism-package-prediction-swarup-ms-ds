@@ -95,9 +95,9 @@
   "mlflow": {
     "tracking_uri": "http://127.0.0.1:5000",
     "experiment": "tourism-package-prediction-training",
-    "run_id": "34bd817e49fb4be6a1c6fc0a323ddcc7"
+    "run_id": "994cb3e8a3a0491d93c8f7320146bc38"
   },
-  "git_commit": "a965d70764fcf8fe895ffcf5cc39e3907d1a4a7e",
-  "github_run_id": "50610654371",
-  "trained_at_utc": "2026-12-20T10:04:15Z"
+  "git_commit": "041bb0e3aefa79dfa37bbe784a9d050138ea2bf8",
+  "github_run_id": "50622621708",
+  "trained_at_utc": "2026-12-20T12:07:15Z"
 }
