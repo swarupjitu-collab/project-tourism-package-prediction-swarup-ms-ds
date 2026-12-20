@@ -1,0 +1,224 @@
+# =====================================================================================================
+# Tourism Package Prediction - end-to-end MLOps pipeline (CI/CD) on GitHub Actions
+#   Job 1 register-dataset    : validate + register the raw dataset              -> artifact registered-data
+#   Job 2 data-preparation    : clean data, remove unnecessary columns, split    -> artifact data-splits
+#   Job 3 model-training      : MLflow tracking, tuning, evaluation, quality gate -> artifacts trained-model,
+#                                                                                   mlflow-tracking-logs
+#   Job 4 validate-and-deploy : re-validate in the serving environment + app test, then push the model to main
+# =====================================================================================================
+name: Tourism Package Prediction MLOps Pipeline
+
+on:
+  push:
+    branches:
+      - main                  # every push to main (new data or code) re-runs the whole pipeline
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+  # schedule:                 # optional continuous training, e.g. every Monday 03:00 UTC
+  #   - cron: "0 3 * * 1"
+
+permissions:
+  contents: write             # needed by Job 4 to push the validated model back to main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true    # a newer push supersedes a still-running older pipeline
+
+env:
+  PYTHON_VERSION: "3.11"                                  # same runtime as Streamlit Community Cloud
+  MLFLOW_TRACKING_URI: http://127.0.0.1:5000               # MLflow server started inside Job 3
+  MLFLOW_EXPERIMENT_NAME: tourism-package-prediction-training
+  MIN_TEST_F1: "0.60"                                      # quality-gate thresholds used by Jobs 3 and 4
+  MIN_TEST_RECALL: "0.60"
+  MIN_TEST_ROC_AUC: "0.80"
+
+jobs:
+  # ---------------------------------------------------------------------------------------------------
+  # JOB 1 - Data registration
+  # ---------------------------------------------------------------------------------------------------
+  register-dataset:
+    name: 1. Register Dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tourism_project/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r tourism_project/requirements.txt
+
+      - name: Register dataset (schema and quality validation)
+        run: python tourism_project/model_building/data_register.py
+
+      - name: Upload registered dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: registered-data
+          path: |
+            tourism_project/data/tourism.csv
+            data_registry.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------------------------------
+  # JOB 2 - Data preparation
+  # ---------------------------------------------------------------------------------------------------
+  data-preparation:
+    name: 2. Data Preparation
+    needs: register-dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tourism_project/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r tourism_project/requirements.txt
+
+      - name: Prepare data (clean, remove unnecessary columns, stratified split)
+        run: python tourism_project/model_building/prep.py
+
+      - name: Upload train/test splits
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-splits
+          path: |
+            Xtrain.csv
+            Xtest.csv
+            ytrain.csv
+            ytest.csv
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------------------------------
+  # JOB 3 - Model training with MLflow experiment tracking
+  # ---------------------------------------------------------------------------------------------------
+  model-training:
+    name: 3. Model Training (MLflow)
+    needs: data-preparation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tourism_project/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r tourism_project/requirements.txt
+
+      - name: Download train/test splits
+        uses: actions/download-artifact@v4
+        with:
+          name: data-splits
+
+      - name: Start MLflow tracking server
+        run: |
+          nohup mlflow ui --host 127.0.0.1 --port 5000 > mlflow_server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/health > /dev/null; then
+              echo "MLflow tracking server is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MLflow tracking server did not start"
+          cat mlflow_server.log
+          exit 1
+
+      - name: Train, tune and evaluate the model (MLflow tracking + quality gate)
+        run: python tourism_project/model_building/train.py
+
+      - name: Upload trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-model
+          path: |
+            tourism_project/deployment/best_tourism_model_v1.joblib
+            tourism_project/deployment/model_metadata.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload MLflow tracking logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-tracking-logs
+          path: |
+            mlruns/
+            mlartifacts/
+            mlflow_server.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------------------------------
+  # JOB 4 - Validate in the serving environment, then push the model to main (continuous deployment)
+  # ---------------------------------------------------------------------------------------------------
+  validate-and-deploy:
+    name: 4. Validate and Deploy Model
+    needs: model-training
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository (full history for a safe rebase before pushing)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tourism_project/deployment/requirements.txt
+
+      - name: Install serving dependencies (identical to Streamlit Community Cloud)
+        run: pip install -r tourism_project/deployment/requirements.txt
+
+      - name: Download trained model
+        uses: actions/download-artifact@v4
+        with:
+          name: trained-model
+          path: tourism_project/deployment
+
+      - name: Download train/test splits
+        uses: actions/download-artifact@v4
+        with:
+          name: data-splits
+
+      - name: Validate model and Streamlit app (deployment gate)
+        env:
+          REQUIRE_APP_TEST: "true"
+        run: python tourism_project/model_building/validate.py
+
+      - name: Commit and push the validated model to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tourism_project/deployment/best_tourism_model_v1.joblib tourism_project/deployment/model_metadata.json
+          if git diff --cached --quiet; then
+            echo "Model files unchanged - nothing to commit."
+          else
+            git commit -m "Deploy validated model from pipeline run ${{ github.run_number }} [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
