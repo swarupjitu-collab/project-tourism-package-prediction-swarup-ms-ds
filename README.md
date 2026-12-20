@@ -7,7 +7,7 @@ the sales team contacts them, so marketing can prioritise the right customers.
 Everything from data registration to deployment runs automatically on **GitHub Actions** on every push to `main`.
 
 ## Live application
-Streamlit Community Cloud app: *link added after deployment (see the notebook, Output Evaluation section)*
+Streamlit Community Cloud app: [https://project-tourism-package-prediction-swarup-ms-ds-cyntutfxdzeppm.streamlit.app](https://project-tourism-package-prediction-swarup-ms-ds-cyntutfxdzeppm.streamlit.app)
 
 ## Pipeline (`.github/workflows/pipeline.yml`)
 | Job | Script | Output / gate |
