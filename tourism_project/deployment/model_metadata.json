@@ -1,0 +1,103 @@
+{
+  "model_file": "best_tourism_model_v1.joblib",
+  "algorithm": "XGBoost classifier in a scikit-learn Pipeline (imputation + scaling + one-hot encoding)",
+  "target": "ProdTaken",
+  "positive_class_meaning": "customer purchases the Wellness Tourism Package",
+  "decision_threshold": 0.43,
+  "numeric_features": [
+    "Age",
+    "CityTier",
+    "DurationOfPitch",
+    "NumberOfPersonVisiting",
+    "NumberOfFollowups",
+    "PreferredPropertyStar",
+    "NumberOfTrips",
+    "Passport",
+    "PitchSatisfactionScore",
+    "OwnCar",
+    "NumberOfChildrenVisiting",
+    "MonthlyIncome"
+  ],
+  "categorical_features": [
+    "TypeofContact",
+    "Occupation",
+    "Gender",
+    "ProductPitched",
+    "MaritalStatus",
+    "Designation"
+  ],
+  "best_params": {
+    "colsample_bytree": 0.6,
+    "learning_rate": 0.1,
+    "max_depth": 8,
+    "min_child_weight": 1,
+    "n_estimators": 200,
+    "subsample": 1.0
+  },
+  "cv_best_f1": 0.787146086732046,
+  "metrics": {
+    "train": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
+    },
+    "test": {
+      "accuracy": 0.9439601494396015,
+      "precision": 0.8666666666666667,
+      "recall": 0.8387096774193549,
+      "f1": 0.8524590163934426,
+      "roc_auc": 0.962136598964556,
+      "pr_auc": 0.9098463885513617
+    }
+  },
+  "confusion_matrix_test": {
+    "tn": 628,
+    "fp": 20,
+    "fn": 25,
+    "tp": 130
+  },
+  "quality_gate": {
+    "min_test_f1": 0.6,
+    "min_test_recall": 0.6,
+    "min_test_roc_auc": 0.8,
+    "passed": true
+  },
+  "training_data": {
+    "train_rows": 3208,
+    "test_rows": 803,
+    "train_purchase_rate": 0.19295511221945136,
+    "dataset_sha256": "3f891d5fbaa3a38a4e74d4cc08be7ce6261f9c193c71535508deec9617dca4da"
+  },
+  "top_features": {
+    "Passport": 0.1897359937429428,
+    "ProductPitched_Basic": 0.08559700101613998,
+    "Designation_Executive": 0.056829001754522324,
+    "MaritalStatus_Single": 0.040150001645088196,
+    "Designation_AVP": 0.038086000829935074,
+    "Occupation_Large Business": 0.03777400031685829,
+    "MaritalStatus_Divorced": 0.03519999980926514,
+    "PreferredPropertyStar": 0.03061000071465969,
+    "CityTier": 0.02865700051188469,
+    "ProductPitched_Super Deluxe": 0.028629999607801437
+  },
+  "library_versions": {
+    "python": "3.11.18",
+    "scikit-learn": "1.6.0",
+    "xgboost": "2.1.4",
+    "pandas": "2.2.2",
+    "numpy": "2.0.2",
+    "joblib": "1.5.1",
+    "mlflow": "3.0.1"
+  },
+  "mlflow": {
+    "tracking_uri": "http://127.0.0.1:5000",
+    "experiment": "tourism-package-prediction-training",
+    "run_id": "34bd817e49fb4be6a1c6fc0a323ddcc7"
+  },
+  "git_commit": "a965d70764fcf8fe895ffcf5cc39e3907d1a4a7e",
+  "github_run_id": "50610654371",
+  "trained_at_utc": "2026-12-20T10:04:15Z"
+}
